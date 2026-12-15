@@ -7,7 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
     "css:watch": "tailwindcss -i assets/css/main.css -o assets/css/tw.css --watch",
     "css:build": "tailwindcss -i assets/css/main.css -o assets/css/tw.css --minify"
   },
@@ -25,6 +25,7 @@
   "homepage": "https://github.com/ambedkar-reading-circle/ambedkar-reading-circle.github.io#readme",
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.3",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "vitest": "^5.0.0"
   }
 }

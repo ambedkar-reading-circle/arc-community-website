@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Two-Axis Code Review — Access-Gate Change Set | ARC Community Website</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Miriam+Libre:wght@400;700&display=swap');
+
+  :root {
+    --primary: #131857;
+    --background: #ffe;
+    --text: #1a1a1a;
+    --muted: #55596e;
+    --surface: #fffdf5;
+    --line: #d8d4c4;
+    --ok: #1a7f37;
+    --ok-bg: #eaf6ec;
+    --bad: #b42318;
+    --bad-bg: #fdeeed;
+    --warn: #8a6100;
+    --warn-bg: #fdf3d7;
+    --code-bg: #f2f0e4;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: "Miriam Libre", system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+
+  .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+
+  header.masthead {
+    background: var(--primary);
+    color: #fff;
+    padding: 2rem 0 1.75rem;
+    margin-bottom: 2rem;
+  }
+  header.masthead h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.25; }
+  header.masthead p { margin: 0; color: #cdd2f0; max-width: 60rem; }
+  header.masthead .kicker {
+    display: inline-block;
+    font-size: .75rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #9aa2d8;
+    margin-bottom: .5rem;
+  }
+
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 2rem;
+  }
+  nav.toc h2 { margin: 0 0 .5rem; font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  nav.toc ol { margin: 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  nav.toc a { color: var(--primary); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section { margin-bottom: 3rem; }
+  h2 {
+    font-size: 1.35rem;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: .3rem;
+    margin: 0 0 1rem;
+  }
+  h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+  p { max-width: 60rem; }
+  code {
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: .1em .35em;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: .875em;
+  }
+  a { color: var(--primary); }
+
+  /* ---------- status badges ---------- */
+  .badge {
+    display: inline-block;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.ok    { background: var(--ok-bg);   color: var(--ok); }
+  .badge.bad   { background: var(--bad-bg);  color: var(--bad); }
+  .badge.warn  { background: var(--warn-bg); color: var(--warn); }
+  .badge.info  { background: #e8eaf6;        color: var(--primary); }
+  .badge.rec   { background: var(--primary); color: #fff; }
+
+  /* ---------- stepper flow ---------- */
+  ol.flow { list-style: none; margin: 0; padding: 0; position: relative; }
+  ol.flow > li {
+    position: relative;
+    padding: 0 0 1.25rem 3rem;
+    border-left: 2px solid var(--line);
+    margin-left: 1rem;
+  }
+  ol.flow > li:last-child { border-left-color: transparent; padding-bottom: .25rem; }
+  ol.flow > li::before {
+    content: attr(data-step);
+    position: absolute;
+    left: -1rem;
+    top: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: .85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  ol.flow > li.parallel::before { background: var(--muted); }
+
+  .step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+  .step-head strong { font-size: 1rem; }
+  .actor {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--muted);
+  }
+  .step-body { margin: .25rem 0 0; font-size: .925rem; }
+  .feedback {
+    margin: .5rem 0 0;
+    padding: .5rem .75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius);
+    font-size: .875rem;
+  }
+  .feedback strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .15rem; }
+  .feedback.no-access { border-left-color: var(--bad); }
+  .feedback.good      { border-left-color: var(--ok); }
+
+  /* ---------- fork grid ---------- */
+  .fork { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+  @media (min-width: 640px) { .fork { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1024px) { .fork.twofold { grid-template-columns: 1fr 1fr; } }
+  .fork-col {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem 1.25rem;
+  }
+  .fork-col.blocked { border-top: 4px solid var(--bad); }
+  .fork-col.live    { border-top: 4px solid var(--ok); }
+  .fork-col.proposed{ border-top: 4px dashed var(--primary); }
+  .fork-col h3 { margin-top: 0; color: var(--primary); }
+  .fork-col .subtitle { font-size: .85rem; color: var(--muted); margin: -.25rem 0 .75rem; }
+  .fork-col ol.flow > li { padding-left: 2.5rem; margin-left: .75rem; }
+  .fork-col ol.flow > li::before { left: -.8rem; width: 1.6rem; height: 1.6rem; font-size: .72rem; }
+
+  /* ---------- 2×2 matrix ---------- */
+  .matrix {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    grid-auto-rows: auto;
+    gap: .75rem;
+    max-width: 46rem;
+    margin: 1rem 0;
+  }
+  .matrix .axis-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    text-align: center;
+    padding: .25rem;
+  }
+  .matrix .axis-label.vert { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .matrix-cell {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: .75rem 1rem;
+    font-size: .9rem;
+  }
+  .matrix-cell h4 { margin: 0 0 .25rem; font-size: .95rem; color: var(--primary); }
+  .matrix-cell p { margin: 0; font-size: .85rem; }
+  .matrix-cell.good   { border-top: 4px solid var(--ok); }
+  .matrix-cell.partial{ border-top: 4px dashed var(--warn); }
+  .matrix-cell.bad    { border-top: 4px solid var(--bad); }
+
+  /* ---------- module map (before/after) ---------- */
+  .modmap { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 768px) { .modmap { grid-template-columns: 1fr 1fr; } }
+  .mod {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+  .mod .where { font-size: .85rem; color: var(--muted); margin: 0 0 .5rem; }
+  .mod ul { margin: .5rem 0 0; padding-left: 1.25rem; font-size: .9rem; }
+  .mod li { margin: .2rem 0; }
+
+  /* ---------- tables ---------- */
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 1rem 0; }
+  caption { caption-side: top; text-align: left; font-weight: 700; padding-bottom: .5rem; color: var(--primary); }
+  th, td { border: 1px solid var(--line); padding: .5rem .65rem; text-align: left; vertical-align: top; }
+  thead th { background: var(--primary); color: #fff; font-weight: 700; }
+  tbody tr:nth-child(even) { background: var(--surface); }
+
+  /* ---------- callouts ---------- */
+  .callout {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: .9rem 1.1rem;
+    margin: 1rem 0;
+    max-width: 60rem;
+  }
+  .callout.recommended { border-left-color: var(--ok); }
+  .callout.warning     { border-left-color: var(--bad); }
+  .callout h3 { margin: 0 0 .35rem; }
+  .callout p { margin: .35rem 0; }
+
+  /* ---------- severity spectrum ---------- */
+  .spectrum {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .75rem;
+    max-width: 46rem;
+    margin: 1rem 0;
+  }
+  .spectrum-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .spectrum-bar {
+    height: .8rem;
+    border-radius: 999px;
+    flex: 0 0 auto;
+  }
+  .spectrum-bar.hard { width: 11%; background: var(--bad); }
+  .spectrum-bar.judg { width: 89%; background: #b9bede; }
+  .spectrum-row .count { font-size: .85rem; color: var(--muted); }
+
+  /* ---------- finding cards ---------- */
+  .points { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 768px) { .points { grid-template-columns: 1fr 1fr; } }
+  .point {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+  .point.recommended { border: 2px solid var(--ok); }
+  .point.flagged { border: 2px solid var(--bad); }
+  .point h3 { margin: 0 0 .25rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .point .where { font-size: .85rem; color: var(--muted); margin: 0 0 .5rem; }
+  .point ul { margin: .5rem 0 0; padding-left: 1.25rem; font-size: .9rem; }
+  .point li { margin: .2rem 0; }
+  .pro { color: var(--ok); font-weight: 700; }
+  .con { color: var(--bad); font-weight: 700; }
+  .neutral { color: var(--muted); font-weight: 700; }
+
+  /* ---------- fix list ---------- */
+  ol.fixlist { list-style: none; margin: 1rem 0; padding: 0; max-width: 60rem; }
+  ol.fixlist > li {
+    display: flex;
+    gap: .75rem;
+    align-items: flex-start;
+    padding: .6rem 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  ol.fixlist > li:last-child { border-bottom: 0; }
+  ol.fixlist .num {
+    flex: 0 0 auto;
+    width: 1.6rem; height: 1.6rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: .8rem;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: .15rem;
+  }
+
+  pre.mermaid {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .8rem;
+    line-height: 1.5;
+  }
+
+  ul.two-col { columns: 2; column-gap: 2rem; max-width: 60rem; font-size: .9rem; }
+  ul.two-col li { margin: .15rem 0; break-inside: avoid; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 2.5rem; font-size: .85rem; color: var(--muted); }
+
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    header.masthead { background: none; color: var(--text); border-bottom: 3px solid var(--primary); }
+    header.masthead p, header.masthead .kicker { color: var(--muted); }
+    nav.toc, .points, .matrix { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <span class="kicker">ARC Community Website · docs</span>
+    <h1>Two-Axis Code Review — Access-Gate Change Set</h1>
+    <p>How the uncommitted CMS access-gate change was reviewed along two independent axes —
+    <strong>coding standards</strong> and <strong>spec fidelity</strong> — what each axis found, why the
+    findings are never merged into one score, and what to fix first. Companion to
+    <code>docs/decap-access-flow-map.html</code> (the feature’s design doc) and
+    <code>docs/decap-cms-setup.md</code> (the pipeline guide).</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+<nav class="toc" aria-label="Table of contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#mental-model">Mental model — why two axes</a></li>
+    <li><a href="#change-set">The change set under review</a></li>
+    <li><a href="#method">How the review ran — two parallel lanes</a></li>
+    <li><a href="#standards-axis">Axis 1 — Standards: 9 findings</a></li>
+    <li><a href="#spec-axis">Axis 2 — Spec: 6 findings</a></li>
+    <li><a href="#verdict">The verdict, per axis — and only per axis</a></li>
+    <li><a href="#fixes">What to fix, in order</a></li>
+    <li><a href="#method-notes">Appendix — the review method’s rules</a></li>
+  </ol>
+</nav>
+
+<section id="mental-model">
+  <h2>1 · Mental model — why two axes</h2>
+  <p>Every code change is judged on two questions that have <strong>nothing to do with each
+  other</strong>: <em>is it written the way this repo writes code?</em> (Standards) and <em>does it do
+  what the spec asked?</em> (Spec). A change can sail through one and fail the other — and when
+  the two are averaged into a single verdict, the good axis quietly hides the bad one.</p>
+
+  <div class="matrix">
+    <div class="axis-label"></div>
+    <div class="axis-label">Spec ✓</div>
+    <div class="axis-label">Spec ✗</div>
+
+    <div class="axis-label vert">Standards ✓</div>
+    <div class="matrix-cell good">
+      <h4>Land it</h4>
+      <p>Right thing, right clothes. This is where an unremarkable change should end up.</p>
+    </div>
+    <div class="matrix-cell partial">
+      <h4>Clean code, wrong thing</h4>
+      <p>A beautifully factored module implementing a requirement nobody asked for. Reviewers who
+      only read style see nothing wrong.</p>
+    </div>
+
+    <div class="axis-label vert">Standards ✗</div>
+    <div class="matrix-cell partial">
+      <h4>Right thing, wrong clothes</h4>
+      <p><strong>This change is here.</strong> The P2 access check works exactly as specified — but it
+      ships an architectural decision with no ADR, in a repo whose docs say decisions get ADRs.</p>
+    </div>
+    <div class="matrix-cell bad">
+      <h4>Restart the slice</h4>
+      <p>Wrong thing, written badly. Nothing to salvage by polishing — go back to the spec.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <h3>The one rule that makes this work</h3>
+    <p>Findings are reported <strong>per axis, verbatim, and never re-ranked across axes</strong>. Each
+    axis gets its own count and its own “worst issue”. Picking a single winner (“the spec gap matters
+    more than the missing ADR”) is exactly the averaging the separation exists to prevent —
+    prioritisation is a <em>separate, human</em> step, done afterwards (see <a href="#fixes">§7</a>).</p>
+  </div>
+</section>
+
+<section id="change-set">
+  <h2>2 · The change set under review</h2>
+  <p>Fixed point: <code>HEAD</code> — everything uncommitted in the working tree. No commits exist yet,
+  so there are no commit messages to mine for issue references; the spec had to be found in
+  <code>docs/</code> instead.</p>
+
+  <h3>2.1 · What changed</h3>
+  <table>
+    <caption>Table 1 — the working tree, at review time</caption>
+    <thead>
+      <tr><th>File</th><th>State</th><th>Role in the change</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>src/api/callback.js</code></td><td><span class="badge warn">modified</span></td>
+        <td>Refactored from monolith to orchestrator: after the token exchange, checks the user’s
+        access before handing the token to Decap</td></tr>
+      <tr><td><code>src/api/github.js</code></td><td><span class="badge info">new</span></td>
+        <td>GitHub API calls: <code>exchangeCode</code>, <code>checkAccess</code> (outcomes
+        <code>granted</code> / <code>denied</code> / <code>not_found</code> / <code>unverifiable</code>)</td></tr>
+      <tr><td><code>src/api/decap.js</code></td><td><span class="badge info">new</span></td>
+        <td>The <code>postMessage</code> HTML bodies — Decap’s token-handoff contract, byte-identical to before</td></tr>
+      <tr><td><code>src/api/pages.js</code></td><td><span class="badge info">new</span></td>
+        <td>Standalone HTML pages: “no write access”, “repo unavailable”, “could not verify”</td></tr>
+      <tr><td><code>wrangler.jsonc</code></td><td><span class="badge warn">modified</span></td>
+        <td>New <code>CMS_REPO</code> var the Worker checks push access against; must stay in lockstep
+        with <code>repo:</code> in <code>static/admin/config.yml</code></td></tr>
+      <tr><td><code>package.json</code> + lockfile</td><td><span class="badge warn">modified</span></td>
+        <td>Adds <code>vitest</code>; <code>npm test</code> goes from placeholder to <code>vitest run</code></td></tr>
+      <tr><td><code>.github/workflows/deploy.yml</code></td><td><span class="badge warn">modified</span></td>
+        <td>CI now sets up Node 22 and runs <code>npm ci &amp;&amp; npm test</code> before building</td></tr>
+      <tr><td><code>tests/api/*.test.js</code></td><td><span class="badge info">new</span></td>
+        <td>Unit tests for callback orchestration, access outcomes, page rendering</td></tr>
+      <tr><td><code>docs/decap-access-flow-map.html</code></td><td><span class="badge info">new</span></td>
+        <td>The design doc whose §6–§7 <em>is</em> the spec for this change</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 · The module split — one file becomes four</h3>
+  <p>The refactor is the Standards axis’s good news: each module now changes for one reason.</p>
+  <div class="modmap">
+    <div class="mod">
+      <h3>Before</h3>
+      <p class="where">src/api/callback.js · everything in one file</p>
+      <ul>
+        <li>GitHub token exchange (<code>fetch</code> to <code>github.com</code>)</li>
+        <li>Decap <code>postMessage</code> HTML</li>
+        <li>Response plumbing (<code>htmlResponse</code>)</li>
+        <li>No access check at all — token handed to anyone who completes OAuth</li>
+      </ul>
+    </div>
+    <div class="mod">
+      <h3>After</h3>
+      <p class="where">four files · one concern each</p>
+      <ul>
+        <li><code>github.js</code> — talks to GitHub’s API</li>
+        <li><code>decap.js</code> — owns Decap’s message contract</li>
+        <li><code>pages.js</code> — renders standalone HTML pages</li>
+        <li><code>callback.js</code> — orchestrates the fork on
+            <code>access.outcome</code>; tests inject a fake <code>github</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <h2>3 · How the review ran — two parallel lanes</h2>
+  <p>The review is a small pipeline whose defining move is a <strong>fork into two isolated
+  sub-agents</strong>. Isolation is the point: each reviewer sees only its own axis, so standards
+  chatter can’t contaminate spec reasoning and vice versa.</p>
+
+  <ol class="flow">
+    <li data-step="1">
+      <div class="step-head"><strong>Pin the fixed point</strong>
+        <span class="actor">fail here, not later</span></div>
+      <p class="step-body">One diff command, captured once: <code>git diff HEAD</code> plus the untracked
+      file list. A bad ref or an empty diff aborts <em>before</em> two sub-agents are spawned.</p>
+    </li>
+    <li data-step="2">
+      <div class="step-head"><strong>Find the spec</strong></div>
+      <p class="step-body">In priority order: issue refs in commit messages (none — the change is
+      uncommitted) → a user-supplied path (none) → a spec file under <code>docs/</code> matching the
+      feature. Hit: <code>docs/decap-access-flow-map.html</code> §6–§7, with
+      <code>docs/decap-cms-setup.md</code> as context.</p>
+    </li>
+    <li data-step="3">
+      <div class="step-head"><strong>Find the standards</strong></div>
+      <p class="step-body">No <code>CODING_STANDARDS.md</code> or <code>CONTRIBUTING.md</code> exists.
+      What documents “how code is written here”: <code>docs/design.md</code> (tokens), repo
+      <code>AGENTS.md</code> (document decisions), <code>docs/agents/domain.md</code> (ADR layout) —
+      plus the Fowler smell baseline that rides along even when a repo documents nothing
+      (<a href="#method-notes">Appendix</a>).</p>
+    </li>
+    <li data-step="4" class="parallel">
+      <div class="step-head"><strong>Fork — two sub-agents, one message, zero shared context</strong>
+        <span class="badge info">parallel</span></div>
+      <div class="fork twofold" style="margin-top:.75rem">
+        <div class="fork-col live">
+          <h3>Standards lane</h3>
+          <p class="subtitle">Inputs: the diff + the standards docs + the smell baseline</p>
+          <ol class="flow">
+            <li data-step="a"><div class="step-head"><strong>Question</strong></div>
+              <p class="step-body">“Is this written the way this repo writes code?” Violations of
+              documented rules are <strong>hard</strong>; baseline smells are always
+              <strong>judgement calls</strong>; documented repo standards override the baseline;
+              anything a linter enforces is skipped.</p></li>
+          </ol>
+        </div>
+        <div class="fork-col live">
+          <h3>Spec lane</h3>
+          <p class="subtitle">Inputs: the diff + the spec only</p>
+          <ol class="flow">
+            <li data-step="b"><div class="step-head"><strong>Question</strong></div>
+              <p class="step-body">“Does it do what was asked?” Three buckets: requirements
+              missing/partial · behaviour not asked for (scope creep) · implemented-but-wrong.
+              Every finding quotes the spec line it derives from.</p></li>
+          </ol>
+        </div>
+      </div>
+    </li>
+    <li data-step="5">
+      <div class="step-head"><strong>Aggregate — verbatim, both axes, no merging</strong></div>
+      <div class="feedback"><strong>Output shape</strong>
+        <code>## Standards</code> and <code>## Spec</code> sections presented side by side, each ending
+        with one line: findings count and the worst issue <em>within that axis</em>. No cross-axis
+        winner is ever declared.</div>
+    </li>
+  </ol>
+</section>
+
+<section id="standards-axis">
+  <h2>4 · Axis 1 — Standards: 9 findings (1 hard, 8 judgement)</h2>
+
+  <h3>4.1 · Severity at a glance</h3>
+  <p>Only one finding breaches a documented rule outright. Everything else is a labelled heuristic —
+  worth a look, not a verdict.</p>
+  <div class="spectrum">
+    <div class="spectrum-row">
+      <span class="spectrum-bar hard"></span>
+      <span class="badge bad">1 hard</span>
+      <span class="count">breaches a documented repo standard</span>
+    </div>
+    <div class="spectrum-row">
+      <span class="spectrum-bar judg"></span>
+      <span class="badge info">8 judgement calls</span>
+      <span class="count">smells and doc-drift — argue, don’t obey</span>
+    </div>
+  </div>
+
+  <div class="callout warning">
+    <h3>Worst issue within this axis</h3>
+    <p><strong>The architectural decision ships with no ADR.</strong> <code>docs/agents/domain.md</code>
+    documents <code>docs/adr/NNNN-title.md</code> for decisions, and <code>AGENTS.md</code> says to
+    document decisions. “Only users with push access get the token; <code>CMS_REPO</code> must stay in
+    lockstep with <code>config.yml</code>” is exactly such a decision — currently recorded only in a
+    free-form HTML doc and a JSON comment.</p>
+  </div>
+
+  <h3>4.2 · Every finding</h3>
+  <table>
+    <caption>Table 2 — the Standards axis, verbatim findings, condensed</caption>
+    <thead>
+      <tr><th>Where</th><th>Finding</th><th>Standard / smell</th><th>Severity</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>repo docs</td>
+        <td>Architectural decision (token gated on push access, <code>CMS_REPO</code> lockstep) with
+            no ADR; <code>docs/adr/</code> absent</td>
+        <td><code>docs/agents/domain.md</code> · <code>AGENTS.md</code> “document decisions”</td>
+        <td><span class="badge bad">hard</span></td></tr>
+      <tr><td><code>pages.js</code></td>
+        <td>Inline hand-rolled <code>&lt;style&gt;</code> vs “Tailwind utilities in layouts/ templates” —
+            defensible: Worker HTML bypasses Hugo’s pipeline, but design.md should say so</td>
+        <td><code>docs/design.md</code> Architecture</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>pages.js</code>, flow-map</td>
+        <td>New colors (<code>#fffdf5</code>, <code>#d8d4c4</code>, <code>#f2f0e4</code>,
+            <code>#2a319a</code>, <code>--ok/--bad/--warn</code>) not in design.md’s token table</td>
+        <td><code>docs/design.md</code> tokens</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>callback.js</code></td>
+        <td><code>if (access.outcome === …)</code> cascade on a string tag — one outcome→response map
+            would future-proof it; fine at current size</td>
+        <td>Repeated Switches</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>github.js</code></td>
+        <td><code>outcome</code> is a bare string for an access-verdict concept;
+            <code>{status, ok, data}</code> is a clump wanting a type</td>
+        <td>Primitive Obsession · Data Clumps</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>callback.js</code></td>
+        <td><code>{ github = { checkAccess, exchangeCode } } = {}</code> — a DI hook only tests use;
+            borderline, the test seam earns it</td>
+        <td>Speculative Generality</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>github.js</code></td>
+        <td><code>repoName(env)</code> mostly delegates to <code>env.CMS_REPO</code> — the config
+            guard justifies keeping it</td>
+        <td>Middle Man</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>pages.js</code> ↔ flow-map</td>
+        <td>Design-token block (<code>@import</code>, font stack, colors) duplicated across both files</td>
+        <td>Duplicated Code</td>
+        <td><span class="badge info">judgement</span></td></tr>
+      <tr><td><code>wrangler.jsonc</code> ↔ tests</td>
+        <td><code>CMS_REPO</code> value duplicated in <code>callback.test.js:7</code>,
+            <code>github.test.js:4</code>, asserted at <code>callback.test.js:46</code> — a shared
+            fixture would help</td>
+        <td>Duplicated Code</td>
+        <td><span class="badge info">judgement</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="feedback good"><strong>What the axis did not find</strong>
+    No hard code violations. Naming (<code>postMessageBody</code>, <code>checkAccess</code>) is clear,
+    and the module split avoids Divergent Change — each file now changes for one reason.</div>
+</section>
+
+<section id="spec-axis">
+  <h2>5 · Axis 2 — Spec: 6 findings (0 implemented wrong)</h2>
+  <p>The spec is <code>docs/decap-access-flow-map.html</code> §6 (“verify access at the callback”) and
+  §7 (the proposed “no access” screen). The core prescription: after the token exchange and
+  <em>before</em> the success <code>postMessage</code>, call
+  <code>GET /repos/&lt;owner&gt;/&lt;repo&gt;</code> with the fresh token and require
+  <code>permissions.push === true</code> from the <strong>response body</strong> — never the HTTP
+  status, because the repo is public and returns 200 for read-only tokens.</p>
+
+  <h3>5.1 · What the fork looks like now, and what the spec actually asked for</h3>
+  <div class="fork">
+    <div class="fork-col live">
+      <h3>In the spec’s sketch <span class="badge info">asked</span></h3>
+      <ol class="flow">
+        <li data-step="✓"><div class="step-head"><strong>push === true</strong></div>
+          <div class="feedback good"><strong>Then</strong> hand the token to Decap via
+            postMessage — exactly as before.</div></li>
+        <li data-step="✗"><div class="step-head"><strong>anything else</strong></div>
+          <div class="feedback no-access"><strong>Then</strong> render the friendly no-access page
+            in the popup, <em>with a 200</em>, instead of the token.</div></li>
+      </ol>
+    </div>
+    <div class="fork-col proposed">
+      <h3>As implemented <span class="badge warn">2 branches added</span></h3>
+      <ol class="flow">
+        <li data-step="g"><div class="step-head"><strong>granted</strong>
+          <span class="badge ok">asked</span></div>
+          <div class="feedback good"><strong>Then</strong> success postMessage. Success is gated
+            behind this outcome only — the check fails closed.</div></li>
+        <li data-step="d"><div class="step-head"><strong>denied</strong>
+          <span class="badge ok">asked</span></div>
+          <div class="feedback no-access"><strong>Then</strong> no-access page (200), naming the
+            account, the missing permission, who can fix it, and the recovery action — all §7
+            elements verified present.</div></li>
+        <li data-step="n"><div class="step-head"><strong>not_found</strong>
+          <span class="badge warn">added</span></div>
+          <div class="feedback"><strong>Then</strong> “repository unavailable” page. Unspecified,
+            but benign: a misconfigured repo should not look like a user error.</div></li>
+        <li data-step="u"><div class="step-head"><strong>unverifiable</strong>
+          <span class="badge warn">added</span></div>
+          <div class="feedback"><strong>Then</strong> “try again later” page — also the catch-all
+            for thrown errors. Unspecified, fails closed: no token leaves without a positive
+            <code>push: true</code>.</div></li>
+      </ol>
+    </div>
+  </div>
+
+  <h3>5.2 · Verified correct — the checks that pass</h3>
+  <table>
+    <caption>Table 3 — requirements that look implemented and <em>are</em> implemented</caption>
+    <thead>
+      <tr><th>Spec requirement</th><th>Where verified</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Read <code>permissions.push === true</code> from the <strong>body</strong>, not the status</td>
+        <td><code>github.js:44</code> — <code>repo.data.permissions.push === true</code></td></tr>
+      <tr><td>No-access page is 200 HTML <em>in the popup</em>, never an error status</td>
+        <td><code>callback.js</code> returns <code>htmlResponse(200, …)</code> for all outcomes</td></tr>
+      <tr><td>§7 screen elements: account, missing permission, who fixes it, recovery action, closable popup</td>
+        <td><code>pages.js</code> <code>noAccessPage</code> — all present, login HTML-escaped</td></tr>
+      <tr><td>Decap postMessage contract stays byte-identical (incl. <code>authorizing:github</code> ping)</td>
+        <td><code>decap.js</code> — template preserved verbatim from the original</td></tr>
+      <tr><td>Prior conventions kept: generic 500 body, <code>cache-control: no-store</code></td>
+        <td><code>callback.js</code> <code>htmlResponse</code> unchanged in this respect</td></tr>
+      <tr><td><code>CMS_REPO</code> in lockstep with <code>config.yml</code>’s <code>repo:</code></td>
+        <td>Both are <code>ambedkar-reading-circle/arc-community-website</code></td></tr>
+      <tr><td>Editorial-workflow future: no change needed when it lands</td>
+        <td>Correct — draft branches and PRs also require push</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warning">
+    <h3>Worst issue within this axis — Stage 6 is not in this change-set</h3>
+    <p>The spec is explicit: <em>“this belongs in the same change-set as Stage 6 (CSRF state
+    validation) — both are pre-conditions in the docs before <code>/admin</code> goes to anyone beyond
+    the core team.”</em> <code>src/api/auth.js</code> is untouched (no <code>oauth_state</code> cookie)
+    and <code>callback.js</code> has no state check. To the doc’s credit, its own footer says Stage 6
+    is “still not applied” — the record is honest — but the sequencing recommendation is not
+    honoured. <strong>The access gate alone must not be treated as the green light for
+    onboarding editors.</strong></p>
+  </div>
+
+  <h3>5.3 · The rest of the axis</h3>
+  <div class="points">
+    <div class="point">
+      <h3><span class="badge warn">partial</span> Account naming can degrade</h3>
+      <p class="where">§7: “name the account (@login from the check response)”</p>
+      <p style="font-size:.9rem">When the secondary <code>/user</code> lookup fails,
+      <code>login</code> is <code>null</code> and the page falls back to generic wording (“The GitHub
+      account you signed in with…”). A reasonable fallback — but the required element is conditional.</p>
+    </div>
+    <div class="point">
+      <h3><span class="badge info">scope creep</span> Four additions nobody asked for</h3>
+      <ul>
+        <li><span class="pro">+</span> <code>not_found</code> / <code>unverifiable</code> outcomes and
+            their pages — fails closed, benign</li>
+        <li><span class="pro">+</span> <code>GET /user</code> for identity — technically
+            <em>more</em> correct: <code>/repos</code> carries no requester login</li>
+        <li><span class="neutral">±</span> DI seam in <code>handleCallback</code> — exists only for
+            tests; worker.js correctly unchanged (no new routes needed)</li>
+        <li><span class="con">!</span> CI re-adds <code>npm ci &amp;&amp; npm test</code> —
+            defensible, but setup.md §11.7 (“CI dropped <code>npm ci</code>… entirely”) is now
+            stale and must be updated. The committed-CSS tradeoff itself is unaffected.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="verdict">
+  <h2>6 · The verdict, per axis — and only per axis</h2>
+  <p>Two summaries, side by side, deliberately never averaged:</p>
+  <div class="fork twofold">
+    <div class="fork-col blocked">
+      <h3>Standards</h3>
+      <p class="subtitle"><strong>9 findings</strong> — 1 hard, 8 judgement</p>
+      <ol class="flow">
+        <li data-step="!"><div class="step-head"><strong>Worst in axis</strong>
+          <span class="badge bad">hard</span></div>
+          <p class="step-body">An architectural decision ships with no ADR despite the repo’s
+          documented decision-record convention.</p></li>
+      </ol>
+    </div>
+    <div class="fork-col blocked">
+      <h3>Spec</h3>
+      <p class="subtitle"><strong>6 findings</strong> — 2 missing/partial, 4 additions, 0 wrong</p>
+      <ol class="flow">
+        <li data-step="!"><div class="step-head"><strong>Worst in axis</strong>
+          <span class="badge bad">sequencing</span></div>
+          <p class="step-body">Stage 6 CSRF hardening is absent, though the spec requires it in the
+          same change-set before <code>/admin</code> goes beyond the core team.</p></li>
+      </ol>
+    </div>
+  </div>
+  <p>Notice the trap this layout avoids: “the missing ADR is worse than the missing CSRF check” (or
+  the reverse) is a <em>prioritisation decision</em>, and it belongs to a human reading both columns —
+  not to the aggregation step that produced them.</p>
+</section>
+
+<section id="fixes">
+  <h2>7 · What to fix, in order</h2>
+  <p>Now — and only now — the two columns are merged, by a human, into one ordered list:</p>
+  <ol class="fixlist">
+    <li><span class="num">1</span><div>
+      <strong>Land Stage 6 (CSRF state validation)</strong> — <span class="badge bad">spec sequencing</span>
+      <p style="margin:.15rem 0 0; font-size:.9rem">Cookie-planted <code>state</code> in
+      <code>auth.js</code> + check in <code>callback.js</code>, per
+      <code>decap-cms-setup.md</code> §8. Hard precondition before onboarding editors.</p></div></li>
+    <li><span class="num">2</span><div>
+      <strong>Write the ADR</strong> — <span class="badge bad">hard standards</span>
+      <p style="margin:.15rem 0 0; font-size:.9rem"><code>docs/adr/0001-cms-token-gated-on-push-access.md</code>
+      (or next number): decision, <code>CMS_REPO</code> ↔ <code>config.yml</code> lockstep rule,
+      fails-closed semantics.</p></div></li>
+    <li><span class="num">3</span><div>
+      <strong>Stage the change atomically</strong> — <span class="badge warn">breaks CI if skipped</span>
+      <p style="margin:.15rem 0 0; font-size:.9rem"><code>git add -A src/api tests docs package.json
+      package-lock.json wrangler.jsonc .github/workflows/deploy.yml</code> — <code>callback.js</code>
+      imports untracked files; a partial push halts CI’s test/bundle steps.</p></div></li>
+    <li><span class="num">4</span><div>
+      <strong>Update setup.md §11.7</strong> — <span class="badge warn">stale record</span>
+      <p style="margin:.15rem 0 0; font-size:.9rem">CI runs tests again; the “dropped
+      <code>npm ci</code>” record no longer describes reality.</p></div></li>
+    <li><span class="num">5</span><div>
+      <strong>Judgement-call cleanups, any time</strong> — <span class="badge info">optional</span>
+      <p style="margin:.15rem 0 0; font-size:.9rem">Outcome→response map in <code>callback.js</code>;
+      design.md note on Worker-generated HTML + new tokens; shared <code>CMS_REPO</code> test
+      fixture; DRY the token block between <code>pages.js</code> and the flow-map doc.</p></div></li>
+  </ol>
+</section>
+
+<section id="method-notes">
+  <h2>8 · Appendix — the review method’s rules</h2>
+
+  <h3>8.1 · The smell baseline</h3>
+  <p>Even with zero documented standards, the Standards axis carries a fixed set of Fowler code smells
+  (<em>Refactoring</em>, ch. 3). Two rules bind it: <strong>the repo overrides</strong> (a documented
+  standard always beats a smell), and <strong>always a judgement call</strong> (a smell is a labelled
+  heuristic, never a hard violation). Anything tooling enforces is skipped.</p>
+  <ul class="two-col">
+    <li><strong>Mysterious Name</strong> — name doesn’t reveal purpose → rename</li>
+    <li><strong>Duplicated Code</strong> — same shape twice → extract the shared shape</li>
+    <li><strong>Feature Envy</strong> — reaches into another object’s data → move the method</li>
+    <li><strong>Data Clumps</strong> — fields that travel together → bundle into a type</li>
+    <li><strong>Primitive Obsession</strong> — string for a domain concept → small type</li>
+    <li><strong>Repeated Switches</strong> — same cascade recurring → polymorphism or one shared map</li>
+    <li><strong>Shotgun Surgery</strong> — one change scattered across files → gather into one module</li>
+    <li><strong>Divergent Change</strong> — one module, many unrelated reasons → split it</li>
+    <li><strong>Speculative Generality</strong> — hooks without a need → delete until needed</li>
+    <li><strong>Message Chains</strong> — long <code>a.b().c()</code> walks → hide behind one method</li>
+    <li><strong>Middle Man</strong> — mostly delegates onward → call the real target</li>
+    <li><strong>Refused Bequest</strong> — heir ignores its inheritance → composition</li>
+  </ul>
+
+  <h3>8.2 · The two-axis rules, compressed</h3>
+  <ol class="flow">
+    <li data-step="1"><div class="step-head"><strong>Fail at the pin, not in the agents</strong></div>
+      <p class="step-body">Resolve the fixed point and confirm a non-empty diff before spawning anything.</p></li>
+    <li data-step="2"><div class="step-head"><strong>Spec before standards</strong></div>
+      <p class="step-body">Commit messages → user-supplied path → docs matching the feature → ask.
+      No spec found? The Spec axis reports “no spec available”; the review still runs.</p></li>
+    <li data-step="3"><div class="step-head"><strong>Isolate the reviewers</strong></div>
+      <p class="step-body">Two sub-agents, spawned in one message, each seeing only its axis’s inputs.
+      Contamination here defeats the whole design.</p></li>
+    <li data-step="4"><div class="step-head"><strong>Aggregate verbatim</strong></div>
+      <p class="step-body">Both reports under their own headings; no merging, no reranking; one summary
+      line per axis: count + worst issue <em>within</em> the axis.</p></li>
+  </ol>
+</section>
+
+<footer>
+  <div class="wrap">
+    Two-axis review of the uncommitted access-gate change set · reviewed 2026-09-06, documented
+    2026-09-07 · Ground truth: <code>src/api/callback.js</code>, <code>src/api/github.js</code>,
+    <code>src/api/decap.js</code>, <code>src/api/pages.js</code>, <code>tests/api/</code>,
+    <code>wrangler.jsonc</code>, <code>package.json</code>, <code>.github/workflows/deploy.yml</code> ·
+    Spec: <code>docs/decap-access-flow-map.html</code> §6–§7 · Standards:
+    <code>docs/design.md</code>, <code>AGENTS.md</code>, <code>docs/agents/domain.md</code>
+  </div>
+</footer>
+
+</div>
+</body>
+</html>

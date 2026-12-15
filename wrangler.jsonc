@@ -10,5 +10,10 @@
     "directory": "public",
     "run_worker_first": ["/api/*"]
   },
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // Must stay in lockstep with `repo:` in static/admin/config.yml — the Worker
+    // checks push access against this repo, Decap commits to the config.yml one.
+    "CMS_REPO": "ambedkar-reading-circle/arc-community-website"
+  }
 }

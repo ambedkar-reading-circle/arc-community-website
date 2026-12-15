@@ -1,20 +1,6 @@
-function renderBody(status, content) {
-    const html = `
-    <script>
-      const receiveMessage = (message) => {
-        window.opener.postMessage(
-          'authorization:github:${status}:${JSON.stringify(content)}',
-          message.origin
-        );
-        window.removeEventListener("message", receiveMessage, false);
-      }
-      window.addEventListener("message", receiveMessage, false);
-      window.opener.postMessage("authorizing:github", "*");
-    </script>
-    `;
-    const blob = new Blob([html]);
-    return blob;
-}
+import { checkAccess, exchangeCode, repoName } from './github.js';
+import { errorBody, successBody } from './decap.js';
+import { noAccessPage, repoUnavailablePage, unverifiablePage } from './pages.js';
 
 function htmlResponse(status, body) {
     return new Response(body, {
@@ -26,40 +12,28 @@ function htmlResponse(status, body) {
     });
 }
 
-export async function handleCallback(request, env) {
-    const client_id = env.GITHUB_CLIENT_ID;
-    const client_secret = env.GITHUB_CLIENT_SECRET;
-
+export async function handleCallback(request, env, { github = { checkAccess, exchangeCode } } = {}) {
     try {
         const url = new URL(request.url);
         const code = url.searchParams.get('code');
         if (!code) {
             return new Response('missing code parameter', { status: 400 });
         }
-        const response = await fetch(
-            'https://github.com/login/oauth/access_token',
-            {
-                method: 'POST',
-                headers: {
-                    'content-type': 'application/json',
-                    'user-agent': 'arc-community-website-oauth',
-                    'accept': 'application/json',
-                },
-                body: JSON.stringify({ client_id, client_secret, code }),
-            },
-        );
-        const result = await response.json();
+        const result = await github.exchangeCode(env, code);
         if (result.error) {
-            return htmlResponse(401, renderBody('error', result));
+            return htmlResponse(401, errorBody(result));
         }
-        const token = result.access_token;
-        const provider = 'github';
-        const responseBody = renderBody('success', {
-            token,
-            provider,
-        });
-        return htmlResponse(200, responseBody);
-
+        const access = await github.checkAccess(env, result.access_token);
+        if (access.outcome === 'denied') {
+            return htmlResponse(200, noAccessPage(access.login, repoName(env)));
+        }
+        if (access.outcome === 'not_found') {
+            return htmlResponse(200, repoUnavailablePage());
+        }
+        if (access.outcome === 'granted') {
+            return htmlResponse(200, successBody(result.access_token));
+        }
+        return htmlResponse(200, unverifiablePage());
     } catch (error) {
         console.error(error);
         return htmlResponse(500, 'Internal Server Error');

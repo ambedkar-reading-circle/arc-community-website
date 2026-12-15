@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Decap CMS — Access Flow Map &amp; Feedback Points | ARC Community Website</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Miriam+Libre:wght@400;700&display=swap');
+
+  :root {
+    --primary: #131857;
+    --background: #ffe;
+    --text: #1a1a1a;
+    --muted: #55596e;
+    --surface: #fffdf5;
+    --line: #d8d4c4;
+    --ok: #1a7f37;
+    --ok-bg: #eaf6ec;
+    --bad: #b42318;
+    --bad-bg: #fdeeed;
+    --warn: #8a6100;
+    --warn-bg: #fdf3d7;
+    --code-bg: #f2f0e4;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: "Miriam Libre", system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+
+  .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+
+  header.masthead {
+    background: var(--primary);
+    color: #fff;
+    padding: 2rem 0 1.75rem;
+    margin-bottom: 2rem;
+  }
+  header.masthead h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.25; }
+  header.masthead p { margin: 0; color: #cdd2f0; max-width: 60rem; }
+  header.masthead .kicker {
+    display: inline-block;
+    font-size: .75rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #9aa2d8;
+    margin-bottom: .5rem;
+  }
+
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 2rem;
+  }
+  nav.toc h2 { margin: 0 0 .5rem; font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  nav.toc ol { margin: 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  nav.toc a { color: var(--primary); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section { margin-bottom: 3rem; }
+  h2 {
+    font-size: 1.35rem;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: .3rem;
+    margin: 0 0 1rem;
+  }
+  h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+  p { max-width: 60rem; }
+  code {
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: .1em .35em;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: .875em;
+  }
+  a { color: var(--primary); }
+
+  /* ---------- status badges ---------- */
+  .badge {
+    display: inline-block;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.ok    { background: var(--ok-bg);   color: var(--ok); }
+  .badge.bad   { background: var(--bad-bg);  color: var(--bad); }
+  .badge.warn  { background: var(--warn-bg); color: var(--warn); }
+  .badge.info  { background: #e8eaf6;        color: var(--primary); }
+  .badge.rec   { background: var(--primary); color: #fff; }
+
+  /* ---------- stepper flow ---------- */
+  ol.flow { list-style: none; margin: 0; padding: 0; position: relative; }
+  ol.flow > li {
+    position: relative;
+    padding: 0 0 1.25rem 3rem;
+    border-left: 2px solid var(--line);
+    margin-left: 1rem;
+  }
+  ol.flow > li:last-child { border-left-color: transparent; padding-bottom: .25rem; }
+  ol.flow > li::before {
+    content: attr(data-step);
+    position: absolute;
+    left: -1rem;
+    top: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: .85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  ol.flow > li.dead::before { background: var(--bad); }
+  ol.flow > li.alt::before  { background: var(--muted); }
+
+  .step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+  .step-head strong { font-size: 1rem; }
+  .actor {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--muted);
+  }
+  .step-body { margin: .25rem 0 0; font-size: .925rem; }
+  .feedback {
+    margin: .5rem 0 0;
+    padding: .5rem .75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius);
+    font-size: .875rem;
+  }
+  .feedback strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .15rem; }
+  .feedback.no-access { border-left-color: var(--bad); }
+  .feedback.good      { border-left-color: var(--ok); }
+
+  /* ---------- fork grid ---------- */
+  .fork { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+  @media (min-width: 640px) { .fork { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1024px) { .fork { grid-template-columns: 1fr 1fr 1fr; } }
+  .fork-col {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem 1.25rem;
+  }
+  .fork-col.blocked { border-top: 4px solid var(--bad); }
+  .fork-col.live    { border-top: 4px solid var(--ok); }
+  .fork-col.proposed{ border-top: 4px dashed var(--primary); }
+  .fork-col h3 { margin-top: 0; color: var(--primary); }
+  .fork-col .subtitle { font-size: .85rem; color: var(--muted); margin: -.25rem 0 .75rem; }
+  .fork-col ol.flow > li { padding-left: 2.5rem; margin-left: .75rem; }
+  .fork-col ol.flow > li::before { left: -.8rem; width: 1.6rem; height: 1.6rem; font-size: .72rem; }
+
+  /* ---------- tables ---------- */
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 1rem 0; }
+  caption { caption-side: top; text-align: left; font-weight: 700; padding-bottom: .5rem; color: var(--primary); }
+  th, td { border: 1px solid var(--line); padding: .5rem .65rem; text-align: left; vertical-align: top; }
+  thead th { background: var(--primary); color: #fff; font-weight: 700; }
+  tbody tr:nth-child(even) { background: var(--surface); }
+
+  /* ---------- callouts ---------- */
+  .callout {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: .9rem 1.1rem;
+    margin: 1rem 0;
+    max-width: 60rem;
+  }
+  .callout.recommended { border-left-color: var(--ok); }
+  .callout.warning     { border-left-color: var(--bad); }
+  .callout h3 { margin: 0 0 .35rem; }
+  .callout p { margin: .35rem 0; }
+
+  /* ---------- interception point cards ---------- */
+  .points { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 768px) { .points { grid-template-columns: 1fr 1fr; } }
+  .point {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+  .point.recommended { border: 2px solid var(--ok); }
+  .point h3 { margin: 0 0 .25rem; display: flex; align-items: center; gap: .5rem; }
+  .point .where { font-size: .85rem; color: var(--muted); margin: 0 0 .5rem; }
+  .point ul { margin: .5rem 0 0; padding-left: 1.25rem; font-size: .9rem; }
+  .point li { margin: .2rem 0; }
+  .pro { color: var(--ok); font-weight: 700; }
+  .con { color: var(--bad); font-weight: 700; }
+
+  /* ---------- mock screen ---------- */
+  .mock {
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    max-width: 34rem;
+    background: #fff;
+  }
+  .mock-bar {
+    background: var(--code-bg);
+    border-bottom: 1px solid var(--line);
+    padding: .4rem .75rem;
+    font-size: .75rem;
+    color: var(--muted);
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .mock-body { padding: 1.5rem 1.5rem 1.75rem; text-align: center; }
+  .mock-body .icon { font-size: 2rem; line-height: 1; }
+  .mock-body h4 { margin: .5rem 0 .35rem; font-size: 1.05rem; }
+  .mock-body p { margin: .35rem auto; max-width: 26rem; font-size: .9rem; text-align: left; }
+  .mock-body .identity { color: var(--muted); font-size: .85rem; }
+
+  pre.mermaid {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .8rem;
+    line-height: 1.5;
+  }
+
+  footer { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 2.5rem; font-size: .85rem; color: var(--muted); }
+
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    header.masthead { background: none; color: var(--text); border-bottom: 3px solid var(--primary); }
+    header.masthead p, header.masthead .kicker { color: var(--muted); }
+    nav.toc, .points { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <span class="kicker">ARC Community Website · docs</span>
+    <h1>Decap CMS — Access Flow Map &amp; Feedback Points</h1>
+    <p>Who can log in, what happens at every step, what each user type actually sees, and where a
+    “you don’t have access” message should be added. Companion to
+    <code>docs/decap-cms-setup.md</code>.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+<nav class="toc" aria-label="Table of contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#mental-model">Mental model</a></li>
+    <li><a href="#shared-gate">The shared gate — every login</a></li>
+    <li><a href="#fork">The fork — three user types</a></li>
+    <li><a href="#feedback-matrix">Client feedback, step by step (today)</a></li>
+    <li><a href="#points">Where feedback could be added (P1–P5)</a></li>
+    <li><a href="#recommendation">Recommendation — check at the callback</a></li>
+    <li><a href="#mock">Proposed “no access” screen</a></li>
+    <li><a href="#mermaid">Appendix — Mermaid source</a></li>
+  </ol>
+</nav>
+
+<section id="mental-model">
+  <h2>1 · Mental model</h2>
+  <p>Decap CMS has <strong>no database and no user table</strong>. The <code>content/</code> folder in
+  GitHub <em>is</em> the data, and <strong>GitHub repo permissions are the only access control that
+  exists</strong>. The CMS UI, the OAuth handlers, and the deploy pipeline never decide who may
+  publish — GitHub does, at the moment an API call is made with a user’s token.</p>
+  <p>Consequence: <em>login succeeds identically for everyone</em>. The permission “fork” happens
+  later, at the first GitHub API call Decap makes — which is exactly why a user without access
+  currently gets a logged-in-looking but broken CMS instead of a clear rejection.</p>
+</section>
+
+<section id="shared-gate">
+  <h2>2 · The shared gate — every login, regardless of permissions</h2>
+  <p>All users walk this path. No step in it checks repo access.</p>
+  <ol class="flow">
+    <li data-step="1">
+      <div class="step-head"><strong>Visit <code>arc-community.in/admin/</code></strong>
+        <span class="badge info">Decap UI</span></div>
+      <p class="step-body">Static page served by the Worker’s asset binding; loads Decap from the
+      unpkg CDN. Shows <em>Login with GitHub</em>.</p>
+      <div class="feedback good"><strong>What the user sees</strong>
+        Login button. No errors possible here.</div>
+    </li>
+    <li data-step="2">
+      <div class="step-head"><strong><code>GET /api/auth</code></strong>
+        <span class="actor">Cloudflare Worker · src/api/auth.js</span></div>
+      <p class="step-body">302 redirect to <code>github.com/login/oauth/authorize</code> with
+      <code>client_id</code>, <code>redirect_uri</code>, <code>scope=repo user</code>, random
+      <code>state</code>.</p>
+      <div class="feedback"><strong>What the user sees</strong>
+        Popup opens GitHub’s consent screen.</div>
+    </li>
+    <li data-step="3">
+      <div class="step-head"><strong>GitHub consent screen</strong>
+        <span class="actor">GitHub</span></div>
+      <p class="step-body">User authorizes “ARC Community Website CMS” for their account.</p>
+      <div class="feedback"><strong>What the user sees</strong>
+        <span class="badge ok">Authorize</span> grants access —
+        or <span class="badge bad">Deny</span>, and the popup shows GitHub’s error page; the CMS
+        never loads. <em>First real exit point, but it is GitHub’s screen, not ours.</em></div>
+    </li>
+    <li data-step="4">
+      <div class="step-head"><strong><code>GET /api/callback?code&amp;state</code></strong>
+        <span class="actor">Cloudflare Worker · src/api/callback.js</span></div>
+      <p class="step-body">Exchanges <code>code</code> for an access token server-side
+      (<code>client_secret</code> never touches the browser), then hands the token to Decap via
+      <code>postMessage</code>.</p>
+      <div class="feedback"><strong>What the user sees</strong>
+        Popup closes itself. <span class="badge warn">Gap P2</span> — the ideal interception
+        point; today nothing about permissions is checked here.</div>
+    </li>
+    <li data-step="5">
+      <div class="step-head"><strong>Token stored, CMS shell loads</strong>
+        <span class="actor">Browser localStorage</span></div>
+      <p class="step-body">Decap saves the token and starts calling the GitHub API with it:
+      <code>GET /repos/…/contents/content/_index.md</code>.</p>
+      <div class="feedback"><strong>What the user sees</strong>
+        CMS home screen. <strong>The fork happens here</strong> — this is the first call where
+        GitHub can say no. <span class="badge warn">Gap P3</span></div>
+    </li>
+  </ol>
+</section>
+
+<section id="fork">
+  <h2>3 · The fork — what differs by user type</h2>
+
+  <div class="fork">
+    <div class="fork-col live">
+      <h3>A · Writer with Write access</h3>
+      <p class="subtitle">Collaborator (or org team) with <strong>Write</strong> on
+      <code>ambedkar-reading-circle/arc-community-website</code>. Current default path.</p>
+      <ol class="flow">
+        <li data-step="a1"><div class="step-head"><strong>Content loads</strong></div>
+          <div class="feedback good"><strong>Feedback</strong> Form opens with current
+          <code>content/_index.md</code>.</div></li>
+        <li data-step="a2"><div class="step-head"><strong>Publish</strong>
+          <span class="badge ok">commit → master</span></div>
+          <p class="step-body"><code>PUT /repos/…/contents/…</code> — a commit authored as them.</p>
+          <div class="feedback good"><strong>Feedback</strong> Success message in Decap.</div></li>
+        <li data-step="a3"><div class="step-head"><strong>deploy.yml runs</strong>
+          <span class="actor">GitHub Actions</span></div>
+          <p class="step-body"><code>hugo --minify</code> → <code>wrangler deploy</code> with
+          repo-level Cloudflare secrets.</p>
+          <div class="feedback good"><strong>Feedback</strong> Green check in the Actions tab.</div></li>
+        <li data-step="a4"><div class="step-head"><strong>Live</strong></div>
+          <div class="feedback good"><strong>Feedback</strong> Site updated in ~40 s. No review,
+          no gate — publish <em>is</em> deploy.</div></li>
+      </ol>
+    </div>
+
+    <div class="fork-col blocked">
+      <h3>B · User without repo access</h3>
+      <p class="subtitle">Any GitHub account not a collaborator. <strong>Can complete login
+      fully</strong> — this is the case this document exists to fix.</p>
+      <ol class="flow">
+        <li data-step="b1"><div class="step-head"><strong>Content load fails</strong>
+          <span class="badge bad">403/404</span></div>
+          <p class="step-body">Repo is public, so raw reads can succeed; anything scoped to the
+          working tree the API gates fails, or returns data their token cannot act on.</p>
+          <div class="feedback no-access"><strong>Feedback today</strong> Generic Decap error
+          (“Couldn’t load entries”-style) or an empty CMS. <strong>No hint that it is a
+          permissions problem, no hint who can fix it.</strong> <span class="badge warn">Gap P3</span></div></li>
+        <li data-step="b2"><div class="step-head"><strong>Any Save / Publish attempt</strong>
+          <span class="badge bad">403</span></div>
+          <p class="step-body">The write is rejected by GitHub. Nothing ever reaches
+          <code>master</code>.</p>
+          <div class="feedback no-access"><strong>Feedback today</strong> Error toast
+          (“Request failed with status 403”). User has already done the work. Dead end.
+          <span class="badge warn">Gap P4</span></div></li>
+        <li data-step="b3"><div class="step-head"><strong>Hard stop</strong></div>
+          <div class="feedback"><strong>Silver lining</strong> No damage is possible — GitHub
+          enforces the write. But the UX is indistinguishable from “the CMS is broken”.</div></li>
+      </ol>
+    </div>
+
+    <div class="fork-col proposed">
+      <h3>C · Moderated writer <span class="badge info">proposed</span></h3>
+      <p class="subtitle"><code>publish_mode: editorial_workflow</code> in
+      <code>config.yml</code>. Still requires Write (draft branches + PRs are API writes too).</p>
+      <ol class="flow">
+        <li data-step="c1"><div class="step-head"><strong>Save → Draft</strong></div>
+          <div class="feedback good"><strong>Feedback</strong> Status chip
+          <span class="badge info">Draft</span> in Decap’s workflow tab.</div></li>
+        <li data-step="c2"><div class="step-head"><strong>Publish → PR</strong></div>
+          <p class="step-body">Commit to <code>decap-cms/*</code> branch + auto pull request.
+          <em>Not</em> a commit to <code>master</code>.</p>
+          <div class="feedback good"><strong>Feedback</strong> Status
+          <span class="badge info">Draft → In Review → Ready</span>.</div></li>
+        <li data-step="c3"><div class="step-head"><strong>Moderator merges</strong>
+          <span class="actor">needs Write</span></div>
+          <div class="feedback good"><strong>Feedback</strong> PR shows reviews; merge button
+          available to moderators only.</div></li>
+        <li data-step="c4"><div class="step-head"><strong>Live</strong></div>
+          <div class="feedback good"><strong>Feedback</strong> Merge push → deploy.yml → site
+          updated. Review now exists, but only as process — the P2 access check below applies
+          unchanged.</div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="feedback-matrix">
+  <h2>4 · Client feedback, step by step (today)</h2>
+  <table>
+    <caption>Table 1 — What each user type sees at each step, current production behavior</caption>
+    <thead>
+      <tr>
+        <th scope="col">Step</th>
+        <th scope="col">A · Writer (Write)</th>
+        <th scope="col">B · No access</th>
+        <th scope="col">C · Moderated (proposed)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">Consent screen</th>
+        <td><span class="badge ok">Authorize</span> prompt for the CMS OAuth app</td>
+        <td>Same — identical</td>
+        <td>Same</td>
+      </tr>
+      <tr>
+        <th scope="row">After login</th>
+        <td>CMS home, collection listed <span class="badge ok">✓</span></td>
+        <td>CMS shell loads, then generic load error / empty
+            <span class="badge bad">✗ misleading</span></td>
+        <td>CMS home <span class="badge ok">✓</span></td>
+      </tr>
+      <tr>
+        <th scope="row">Open entry</th>
+        <td>Form with current content</td>
+        <td>Fails to load content</td>
+        <td>Form with current content</td>
+      </tr>
+      <tr>
+        <th scope="row">Save / Publish</th>
+        <td>Success → commit on <code>master</code> in seconds</td>
+        <td><strong>403 permission error toast</strong></td>
+        <td>“Draft saved”; status Draft → In Review → Ready</td>
+      </tr>
+      <tr>
+        <th scope="row">Goes live?</th>
+        <td>Yes — ~40 s, no review</td>
+        <td>Never</td>
+        <td>Only after a moderator merges the PR</td>
+      </tr>
+      <tr>
+        <th scope="row">Where it went wrong, if broken</th>
+        <td>Repo <strong>Actions</strong> tab shows the run</td>
+        <td>Nothing — their commit never existed; Actions silent</td>
+        <td>Unmerged PR sits in “In Review”</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="callout warning">
+    <h3>The core gap</h3>
+    <p>For user type B there is <strong>no step anywhere in the product that says “you don’t have
+    access, here is who can fix that.”</strong> The failure surfaces as tech support debt: a
+    confused user, a generic 403, and an admin who must recognize the symptom from
+    <code>docs/decap-cms-setup.md</code>’s troubleshooting table.</p>
+  </div>
+</section>
+
+<section id="points">
+  <h2>5 · Where feedback could be added — interception points P1–P5</h2>
+
+  <div class="points">
+    <div class="point">
+      <h3><span class="badge info">P1</span> /api/auth — before GitHub</h3>
+      <p class="where">src/api/auth.js · request to start OAuth</p>
+      <p>Cannot work: no identity exists yet, nothing is known about the user. Only useful for
+      static pre-login guidance text on the consent hand-off.</p>
+      <ul>
+        <li><span class="con">✗</span> No user identity available — cannot detect anything</li>
+      </ul>
+    </div>
+
+    <div class="point recommended">
+      <h3><span class="badge rec">P2 ★ recommended</span> /api/callback — after token exchange</h3>
+      <p class="where">src/api/callback.js · token in hand, server-side, before postMessage</p>
+      <p>One extra GitHub API call: <code>GET /repos/ambedkar-reading-circle/arc-community-website</code>
+      with the fresh token. The repo is public so the call returns 200 for <em>any</em> token —
+      read <strong><code>permissions.push</code></strong> from the response body, not the status
+      code. <code>false</code> → render a friendly HTML page in the popup explaining the situation,
+      instead of the token.</p>
+      <ul>
+        <li><span class="pro">✓</span> Earliest possible detection; user never enters a broken CMS</li>
+        <li><span class="pro">✓</span> Server-side — exact copy control, cannot be bypassed by UI drift</li>
+        <li><span class="pro">✓</span> Catches both A/B and future C (editorial_workflow needs push too)</li>
+        <li><span class="pro">✓</span> Cost: one API round-trip per login; well within rate limits</li>
+        <li><span class="con">−</span> Small code change in the auth handler (see §6)</li>
+      </ul>
+    </div>
+
+    <div class="point">
+      <h3><span class="badge info">P3</span> admin/index.html — after Decap loads</h3>
+      <p class="where">static/admin/index.html · CMS shell / collection load</p>
+      <p>Decap surfaces load failures with generic banners and offers no clean hook for
+      login-time API errors. We could add static helper text (“trouble loading? your GitHub
+      account may not have write access — contact an admin”) near the login button or as a page
+      banner.</p>
+      <ul>
+        <li><span class="pro">✓</span> Trivial to add; helps everyone who hits errors</li>
+        <li><span class="con">✗</span> Generic — shown to all users, not targeted at the actual cause</li>
+      </ul>
+    </div>
+
+    <div class="point">
+      <h3><span class="badge info">P4</span> Publish failure — error toast</h3>
+      <p class="where">Decap internals · <code>PUT /contents</code> 403</p>
+      <p>Too late: the user has already written content that is now stuck in their browser. Decap’s
+      toast is not customizable without forking the CMS.</p>
+      <ul>
+        <li><span class="pro">✓</span> Fires for the exact failing action</li>
+        <li><span class="con">✗</span> Work already lost; generic message; no clean customization path</li>
+      </ul>
+    </div>
+
+    <div class="point">
+      <h3><span class="badge info">P5</span> Process / docs</h3>
+      <p class="where">Onboarding checklist · docs/decap-cms-setup.md §11.6</p>
+      <p>Complement, not a fix: a short “if the CMS shows errors after login” note given to every
+      new editor, with the admin contact. Zero code, catches the rest.</p>
+      <ul>
+        <li><span class="pro">✓</span> No code; covers residual cases (expired/revoked access)</li>
+        <li><span class="con">✗</span> Depends on humans reading docs</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="recommendation">
+  <h2>6 · Recommendation — verify access at the callback (P2)</h2>
+
+  <div class="callout recommended">
+    <h3>Implemented in src/api/callback.js (2026-09-06)</h3>
+    <p>After the token exchange succeeds and <em>before</em> the success
+    <code>postMessage</code>:</p>
+    <pre class="mermaid">const check = await fetch(
+  'https://api.github.com/repos/ambedkar-reading-circle/arc-community-website',
+  { headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'user-agent': 'arc-community-website-oauth',
+  }},
+);
+const repo = await check.json();
+const canPush = check.ok &amp;&amp; repo.permissions &amp;&amp; repo.permissions.push === true;
+
+if (!canPush) {
+  // render the friendly no-access page (mock below) instead of the token
+  return htmlResponse(200, renderNoAccess(repo.login ?? 'your account'));
+}</pre>
+    <p><strong>Why <code>permissions.push</code> and not the HTTP status:</strong> the repo is
+    public, so <code>GET /repos/…</code> returns 200 with a read-only token. The
+    <code>permissions</code> object on the response body reflects <em>the requesting user’s</em>
+    level — <code>push: true</code> is exactly the “can commit / can create draft branches”
+    predicate the CMS needs, and it already accounts for collaborator and org-team grants.</p>
+    <p><strong>Sequencing:</strong> this belongs in the same change-set as Stage 6 (CSRF state
+    validation) — both are pre-conditions in the docs before <code>/admin</code> goes to anyone
+    beyond the core team. With editorial_workflow enabled later, no change is needed: draft
+    branches and PRs also require push.</p>
+  </div>
+
+  <h3>Fallbacks worth keeping</h3>
+  <table>
+    <caption>Table 2 — Layered feedback strategy</caption>
+    <thead>
+      <tr><th scope="col">Layer</th><th scope="col">Catches</th><th scope="col">Effort</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>P2</strong> callback check (primary)</td>
+        <td>Every no-access login, at the door, with exact copy</td>
+        <td>~15 lines in one handler</td>
+      </tr>
+      <tr>
+        <td><strong>P3</strong> static helper text on <code>/admin</code></td>
+        <td>Token revoked mid-session, other API errors</td>
+        <td>One line of copy in index.html</td>
+      </tr>
+      <tr>
+        <td><strong>P5</strong> onboarding note</td>
+        <td>Human residue: “ask admin X for access”</td>
+        <td>Docs only</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="mock">
+  <h2>7 · Proposed “no access” screen (rendered in the popup by callback.js)</h2>
+  <div class="mock" role="img" aria-label="Mock of the proposed no-access error page shown in the login popup">
+    <div class="mock-bar">arc-community.in/api/callback — ARC Community Website CMS</div>
+    <div class="mock-body">
+      <div class="icon">🔒</div>
+      <h4>No write access to this site’s repository</h4>
+      <p>You signed in successfully as <strong>@editor-name</strong>, but your GitHub account
+      doesn’t have write access to
+      <code>ambedkar-reading-circle/arc-community-website</code>, which is required to edit
+      content here.</p>
+      <p>Ask a repository admin to add you as a collaborator with the <strong>Write</strong> role
+      (repo → Settings → Collaborators). Once added, click “Login with GitHub” again.</p>
+      <p class="identity">Nothing you draft is lost in the repo — but close this window and
+      re-login after access is granted.</p>
+    </div>
+  </div>
+  <p>Copy notes: name the account (<code>@login</code> from the check response), name the exact
+  missing permission, name the person/role who can fix it, and state the recovery action. The
+  popup must remain openable-and-closable — never a dead redirect.</p>
+</section>
+
+<section id="mermaid">
+  <h2>8 · Appendix — Mermaid source</h2>
+  <p>Renders on GitHub if this map is ever summarized in a Markdown file:</p>
+  <pre class="mermaid">flowchart TD
+    A["Visit /admin/ → Login with GitHub"] --&gt; B["/api/auth → 302 GitHub OAuth"]
+    B --&gt;|Authorize| C["/api/callback: code → token"]
+    B --&gt;|Deny| X1["GitHub error page — no token"]
+    C --&gt;|"P2 ★: check permissions.push"| D{"Can push to repo?"}
+    D --&gt;|"yes"| E["CMS loads content ✓"]
+    E --&gt;|"publish_mode: direct (today)"| F["Commit to master"]
+    E --&gt;|"editorial_workflow (proposed)"| G["Draft branch + PR → Draft/In Review/Ready"]
+    G --&gt;|Moderator merges| F
+    F --&gt; H["deploy.yml: hugo → wrangler deploy → LIVE ~40s"]
+    D --&gt;|"no (P2 proposed)"| I["Friendly no-access page in popup"]
+    D --&gt;|"no (today: P3)"| J["Generic load error in CMS"]
+    J --&gt; K["Publish → 403 toast — work lost, dead end"]</pre>
+</section>
+
+<footer>
+  <div class="wrap">
+    ARC Community Website · <code>docs/decap-access-flow-map.html</code> ·
+    Ground truth: <code>src/api/auth.js</code>, <code>src/api/callback.js</code>,
+    <code>src/worker.js</code>, <code>static/admin/config.yml</code>,
+    <code>.github/workflows/deploy.yml</code>, <code>docs/decap-cms-setup.md</code>.
+    Current as of 2026-09-06: <code>publish_mode: editorial_workflow</code> deferred (one-line
+    backend switch, no form restructuring needed when it lands), the P2 no-access check is
+    <strong>implemented</strong> — shipped as <code>src/api/github.js</code>
+    (<code>checkAccess</code> outcomes: <code>granted</code> / <code>denied</code> /
+    <code>not_found</code> / <code>unverifiable</code>, dispatched in
+    <code>src/api/callback.js</code>) — and Stage 6 (state validation) still
+    <strong>not applied</strong> — required before onboarding editors beyond the core team.
+    <strong>Commit note:</strong> <code>src/api/callback.js</code> imports untracked
+    <code>src/api/{github,decap,pages}.js</code> — stage everything atomically
+    (<code>git add -A src/api tests docs package.json package-lock.json wrangler.jsonc
+    .github/workflows/deploy.yml</code>) or CI's test/bundle steps halt on push.
+  </div>
+</footer>
+
+</div>
+</body>
+</html>
