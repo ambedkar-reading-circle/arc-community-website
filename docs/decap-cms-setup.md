@@ -58,7 +58,7 @@ The full round-trip:
  4. /api/callback hands the
     token to Decap ◄──────────────────────────────────┘
   5. Edits the form,
-     clicks Publish ──► commit to `master` of
+     clicks Publish ──► commit to `main` of
                         ambedkar-reading-circle/
                         arc-community-website
                         (content/_index.md) ──────────► GitHub Actions notices push
@@ -79,13 +79,13 @@ That's the entire system: **Decap UI + our two auth handlers + GitHub + Cloudfla
 | Piece | File | State |
 |---|---|---|
 | CMS app shell | `static/admin/index.html` | ✅ Working — loads Decap from unpkg CDN; Hugo copies `static/` verbatim, so it deploys at `/admin/` |
-| CMS config | `static/admin/config.yml` | ✅ Working — deployed and verified live; points at `ambedkar-reading-circle/arc-community-website` (renamed from `.github.io` — see §11.4), branch `master` |
+| CMS config | `static/admin/config.yml` | ✅ Working — deployed and verified live; points at `ambedkar-reading-circle/arc-community-website` (renamed from `.github.io` — see §11.4), branch `main` |
 | OAuth start | `src/api/auth.js` | ✅ Deployed and live (recovered after §11.3 incident) |
 | OAuth finish | `src/api/callback.js` | ✅ Deployed and live (recovered after §11.3 incident) |
 | Content | `content/_index.md` | ✅ Working — the under-construction homepage |
 | Site build | `layouts/`, `hugo.toml` | ✅ Working — Hugo renders `content/_index.md` into the homepage |
 | Deploy config | `wrangler.jsonc` | ✅ Wired — `main: "src/worker.js"` + `run_worker_first: ["/api/*"]`, serves `public/` as static assets |
-| CI/CD | `.github/workflows/deploy.yml` | ✅ Green on push to `master` (not in the original plan — see §11.1) |
+| CI/CD | `.github/workflows/deploy.yml` | ✅ Green on push to `main` (not in the original plan — see §11.1) |
 | Secrets | — | ⚠️ `GITHUB_CLIENT_ID` restored; `GITHUB_CLIENT_SECRET` **must be re-set** after §11.3 wiped it |
 | GitHub OAuth App | — | ✅ Registered as "ARC Community Website CMS" (plan suggested "ARC Content Manager" — cosmetic) |
 
@@ -327,11 +327,11 @@ Two paths. **Use Path A** — it keeps deploys consistent forever. Path B is the
 
 The plan originally assumed Cloudflare's own git integration (Workers Builds) would auto-deploy on push. **That integration never existed on this project** — discovered only when a CMS publish landed on `master` and the live site didn't change (full story in §11.1). The auto-deploy that actually exists is GitHub Actions:
 
-1. `.github/workflows/deploy.yml` triggers on every push to `master` (also on manual `workflow_dispatch`).
+1. `.github/workflows/deploy.yml` triggers on every push to `main` (also on manual `workflow_dispatch`). The branch was called `master` until 2026-12-27, so the history in §11 uses that name.
 2. Pipeline: `hugo --minify` (pinned `0.164.0`, binary cached between runs) → `wrangler deploy` (pinned v4 — the action's default 3.90.0 predates `wrangler.jsonc` support). The compiled stylesheet `assets/css/tw.css` is **committed**, so CI needs no Node/Tailwind; a `concurrency` block cancels superseded runs so two quick publishes can't deploy out of order (§11.7).
 3. Authentication is via **repo-level secrets** — `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub → Settings → Secrets and variables → Actions. No personal login is involved, which is exactly why editors never need Cloudflare credentials (§11.6).
 
-To deploy: `git push origin master`, then watch the repo's **Actions** tab. Green check = live.
+To deploy: `git push origin main`, then watch the repo's **Actions** tab. Green check = live.
 
 ### Path B — Manual deploy from your machine
 
@@ -431,7 +431,7 @@ Now do the whole flow as an editor would:
 - **The token lives in the browser's localStorage** for `arc-community.in` after login. The CMS **Logout** button clears it. Shared/borrowed machines: log out when done.
 - The first OAuth login on a fresh app may show a scary "unverified application" warning screen — that's normal for unverified apps; it can be approved for the org if desired.
 
-**Checkpoint 5 (pipeline proven):** an edit made in `/admin` appears as a commit on `master` and shows up on the live site with no human touching the terminal.
+**Checkpoint 5 (pipeline proven):** an edit made in `/admin` appears as a commit on `main` and shows up on the live site with no human touching the terminal.
 
 **Do not stop here.** Checkpoint 5 proves the pipeline, but the OAuth flow still carries a weakness inherited from the demo it's based on: `auth.js` generates a `state` param that `callback.js` never checks — no CSRF protection on login. Stage 6 closes it with a ~10-line stateless fix, and it must land **before any editor beyond the core team gets the `/admin` URL**. The finish line is Checkpoint 6.
 
@@ -520,7 +520,7 @@ function htmlResponse(status, body, extraHeaders = {}) {
 ```powershell
 git add src/api/auth.js src/api/callback.js
 git commit -m "Validate OAuth state against a cookie (CSRF hardening)"
-git push origin master
+git push origin main
 ```
 
 Then two tests:
@@ -548,7 +548,7 @@ With the pipeline working (Stage 5) and hardened (Stage 6), remaining improvemen
    publish_mode: editorial_workflow
    ```
 
-   Edits then become **draft commits on a branch + open pull request** instead of direct commits to `master`. Someone reviews the PR, merges, site updates. Recommended once more than one person edits, or before handing admin access to non-technical editors.
+   Edits then become **draft commits on a branch + open pull request** instead of direct commits to `main`. Someone reviews the PR, merges, site updates. Recommended once more than one person edits, or before handing admin access to non-technical editors.
 
 2. **Narrow the OAuth scope** — `src/api/auth.js` requests `scope: 'repo user'`. For a public repo, `public_repo` suffices and grants less. Edit the string in `auth.js`, commit, push. (Existing tokens keep old scope until users re-login.)
 
@@ -567,8 +567,8 @@ With the pipeline working (Stage 5) and hardened (Stage 6), remaining improvemen
 | Login worked once, then loops or skips screens on later attempts | Old cached `301` redirect replaying a stale `state` | Ensure Step 1.1 (`302`) is deployed; clear browser cache for the site once |
 | Real login dies at the callback with **403 state mismatch** | The `oauth_state` cookie didn't arrive or expired — browser blocking cookies, or more than 10 min (`Max-Age=600`) spent on GitHub's consent screen | Retry the login; if persistent, clear the site's cookies and confirm the Step 6.1 `Set-Cookie` is deployed (`npx wrangler tail` while retrying shows the exact line) |
 | Login OK, but **Publish** fails with permission error | Logged-in GitHub user lacks write access to the repo | Add as collaborator on `ambedkar-reading-circle/arc-community-website` |
-| Publish says wrong repo / 404 | `config.yml` `repo:`/`branch:` drifted from reality | Verify `repo: ambedkar-reading-circle/arc-community-website`, `branch: master` (currently correct) |
-| Commit lands on `master` but site doesn't change | GitHub Actions run failed (red ✗ in the repo's Actions tab) | Open the failed run; the step that died names the problem — historically: missing Tailwind build, Hugo version drift, wrangler predating `wrangler.jsonc` (§11.1) |
+| Publish says wrong repo / 404 | `config.yml` `repo:`/`branch:` drifted from reality | Verify `repo: ambedkar-reading-circle/arc-community-website`, `branch: main` (currently correct) |
+| Commit lands on `main` but site doesn't change | GitHub Actions run failed (red ✗ in the repo's Actions tab) | Open the failed run; the step that died names the problem — historically: missing Tailwind build, Hugo version drift, wrangler predating `wrangler.jsonc` (§11.1) |
 | **CI is green but `/api/auth` returns 404** | An **assets-only deploy wiped the Worker**: `wrangler.jsonc` lost its `main` key (or was deployed from a checkout without `src/`) — such a deploy replaces the previous one, deleting the Worker script *and its secrets* | Restore `"main": "src/worker.js"`, push, let CI redeploy, then re-set **both** secrets (`npx wrangler secret put GITHUB_CLIENT_ID` / `...GITHUB_CLIENT_SECRET`) — this exact incident happened; see §11.3 |
 | Admin page itself 404s | `public/` was deployed without `static/admin` (stale build) | Re-run `hugo` before deploy; confirm `public/admin/index.html` exists locally |
 
@@ -641,9 +641,9 @@ The Stage 5 note ("access control = GitHub repo access") is exactly right, and t
 | GitHub token | **Minted automatically** by `/api/auth` → `/api/callback` at login; bound to *their* account; stored in *their* browser only | automatic |
 | Cloudflare token | **Nobody** — CI deploys authenticate with the repo-level `CLOUDFLARE_API_TOKEN` secret; whoever pushed is irrelevant | never |
 
-No editor ever creates a token, installs anything, or needs to know Cloudflare exists. Onboarding is literally one collaborator invite; **Publish** rides the same GitHub Actions pipeline as every other commit to `master` (~40 s to live).
+No editor ever creates a token, installs anything, or needs to know Cloudflare exists. Onboarding is literally one collaborator invite; **Publish** rides the same GitHub Actions pipeline as every other commit to `main` (~40 s to live).
 
-Before handing `/admin` to editors beyond the core team, the plan's own advice stands, and the infra now makes it cheap: land **Stage 6** (state validation) first; then consider Stage 7's `editorial_workflow` (drafts become PRs instead of direct commits to `master`) and `public_repo` scope narrowing — the repo is public, so the narrower scope suffices and each editor's login token then cannot touch their private repositories.
+Before handing `/admin` to editors beyond the core team, the plan's own advice stands, and the infra now makes it cheap: land **Stage 6** (state validation) first; then consider Stage 7's `editorial_workflow` (drafts become PRs instead of direct commits to `main`) and `public_repo` scope narrowing — the repo is public, so the narrower scope suffices and each editor's login token then cannot touch their private repositories.
 
 ### 11.7 CI slimmed: compiled CSS committed, deploy runs serialized
 
@@ -681,7 +681,7 @@ Security properties you get from this shape: the secret lives only in Cloudflare
 backend:
   name: github                          # talk to GitHub directly (no Netlify git-gateway)
   repo: ambedkar-reading-circle/arc-community-website  # renamed from .github.io (§11.4); old name still resolves via redirect
-  branch: master                        # where Publish commits land
+  branch: main                          # where Publish commits land
   site_domain: https://arc-community.in # informational for github backend
   base_url: https://arc-community.in    # where the OAuth popup is served from
   auth_endpoint: /api/auth              # + base_url = the auth function's URL

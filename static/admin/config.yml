@@ -1,7 +1,7 @@
 backend:
   name: github
   repo: ambedkar-reading-circle/arc-community-website
-  branch: master
+  branch: main
   site_domain: https://arc-community.in
   base_url: https://arc-community.in
   auth_endpoint: /api/auth
